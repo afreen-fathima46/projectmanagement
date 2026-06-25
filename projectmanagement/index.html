@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eventora — Smart Event Planner Dashboard</title>
+
+  <!-- Google Fonts: Outfit (display), Inter (body), JetBrains Mono (data/countdown) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Icon font for crisp vector icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Chart.js CDN for statistics charts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ============ LOADING SCREEN ============ -->
+  <div class="loader" id="loader">
+    <div class="loader-inner">
+      <div class="loader-ring">
+        <i class="fa-solid fa-calendar-days"></i>
+      </div>
+      <p class="loader-text">Eventora</p>
+      <span class="loader-sub">Setting up your dashboard…</span>
+    </div>
+  </div>
+
+  <!-- ============ AMBIENT BACKGROUND ============ -->
+  <div class="bg-scene" aria-hidden="true">
+    <div class="blob blob-a"></div>
+    <div class="blob blob-b"></div>
+    <div class="blob blob-c"></div>
+    <div class="particles" id="particles"></div>
+  </div>
+
+  <!-- ============ TOAST CONTAINER ============ -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- ============ CONFIRM MODAL ============ -->
+  <div class="modal-overlay" id="confirmOverlay">
+    <div class="modal-box glass">
+      <div class="modal-icon"><i class="fa-solid fa-trash-can"></i></div>
+      <h3 id="confirmTitle">Delete this event?</h3>
+      <p id="confirmMessage">This action can't be undone. The event will be permanently removed.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="confirmCancel">Cancel</button>
+        <button class="btn btn-danger" id="confirmOk">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ EVENT FORM MODAL ============ -->
+  <div class="modal-overlay" id="formOverlay">
+    <div class="modal-box glass form-modal">
+      <button class="modal-close" id="formClose" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+      <h3 id="formTitle"><i class="fa-solid fa-calendar-plus"></i> Create New Event</h3>
+
+      <form id="eventForm" class="event-form">
+        <input type="hidden" id="eventId" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="eventName">Event Name</label>
+            <input type="text" id="eventName" placeholder="e.g. Sarah's Birthday Bash" required />
+          </div>
+          <div class="form-group">
+            <label for="eventCategory">Category</label>
+            <select id="eventCategory" required>
+              <option value="">Select category</option>
+              <option value="Birthday">🎂 Birthday</option>
+              <option value="Wedding">💍 Wedding</option>
+              <option value="Concert">🎵 Concert</option>
+              <option value="Fest">🎉 College Fest</option>
+              <option value="Conference">💼 Tech Conference</option>
+              <option value="Travel">✈️ Travel Meetup</option>
+              <option value="Other">📌 Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="eventDesc">Description</label>
+          <textarea id="eventDesc" rows="3" placeholder="What's this event about?"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="eventDate">Date</label>
+            <input type="date" id="eventDate" required />
+          </div>
+          <div class="form-group">
+            <label for="eventTime">Time</label>
+            <input type="time" id="eventTime" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="eventLocation">Location</label>
+            <input type="text" id="eventLocation" placeholder="e.g. Grand Hyatt, Chennai" />
+          </div>
+          <div class="form-group">
+            <label for="eventPriority">Priority</label>
+            <select id="eventPriority" required>
+              <option value="High">🔴 High</option>
+              <option value="Medium" selected>🟡 Medium</option>
+              <option value="Low">🟢 Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="eventImage">Banner Image URL</label>
+          <input type="text" id="eventImage" placeholder="Paste an image URL (optional)" />
+          <span class="field-hint">Leave blank to auto-pick an image based on category</span>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" id="formCancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="formSubmit">
+            <i class="fa-solid fa-check"></i> Save Event
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ APP SHELL ============ -->
+  <div class="app" id="app">
+
+    <!-- ===== SIDEBAR ===== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><i class="fa-solid fa-calendar-days"></i></div>
+        <div class="brand-text">
+          <span class="brand-name">Eventora</span>
+          <span class="brand-tag">Plan smart. Live present.</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <a href="#dashboard" class="nav-link active" data-section="dashboard">
+          <i class="fa-solid fa-grid-2"></i> <span>Dashboard</span>
+        </a>
+        <a href="#events" class="nav-link" data-section="events">
+          <i class="fa-solid fa-list-check"></i> <span>All Events</span>
+        </a>
+        <a href="#calendar" class="nav-link" data-section="calendar">
+          <i class="fa-solid fa-calendar-week"></i> <span>Calendar</span>
+        </a>
+        <a href="#stats" class="nav-link" data-section="stats">
+          <i class="fa-solid fa-chart-pie"></i> <span>Statistics</span>
+        </a>
+        <a href="#gallery" class="nav-link" data-section="gallery">
+          <i class="fa-solid fa-images"></i> <span>Gallery</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-block btn-primary" id="newEventBtn">
+          <i class="fa-solid fa-plus"></i> New Event
+        </button>
+
+        <div class="data-actions">
+          <button class="icon-btn" id="exportBtn" title="Export events as JSON">
+            <i class="fa-solid fa-file-export"></i>
+          </button>
+          <button class="icon-btn" id="importBtn" title="Import events from JSON">
+            <i class="fa-solid fa-file-import"></i>
+          </button>
+          <input type="file" id="importInput" accept="application/json" hidden />
+          <button class="icon-btn danger" id="clearAllBtn" title="Clear all events">
+            <i class="fa-solid fa-broom"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== MOBILE TOPBAR TOGGLE ===== -->
+    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle menu">
+      <i class="fa-solid fa-bars"></i>
+    </button>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main">
+
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div class="topbar-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="searchInput" placeholder="Search events by name…" />
+        </div>
+
+        <div class="topbar-actions">
+          <button class="icon-btn" id="darkModeToggle" title="Toggle dark / light mode">
+            <i class="fa-solid fa-moon"></i>
+          </button>
+          <div class="topbar-clock" id="liveClock">--:--:--</div>
+          <div class="avatar">EP</div>
+        </div>
+      </header>
+
+      <!-- ===== DASHBOARD SECTION ===== -->
+      <section class="section active" id="dashboard">
+        <div class="section-head fade-in">
+          <div>
+            <h1>Welcome back 👋</h1>
+            <p class="muted">Here's what's happening with your events today.</p>
+          </div>
+        </div>
+
+        <!-- STAT CARDS -->
+        <div class="stat-grid">
+          <div class="stat-card glass float-card fade-in" style="--delay:0s">
+            <div class="stat-icon icon-purple"><i class="fa-solid fa-calendar"></i></div>
+            <div class="stat-info">
+              <span class="stat-num" data-count="0" id="statTotal">0</span>
+              <span class="stat-label">Total Events</span>
+            </div>
+            <div class="stat-trend up"><i class="fa-solid fa-arrow-trend-up"></i></div>
+          </div>
+
+          <div class="stat-card glass float-card fade-in" style="--delay:0.1s">
+            <div class="stat-icon icon-blue"><i class="fa-solid fa-hourglass-half"></i></div>
+            <div class="stat-info">
+              <span class="stat-num" data-count="0" id="statUpcoming">0</span>
+              <span class="stat-label">Upcoming</span>
+            </div>
+            <div class="stat-trend up"><i class="fa-solid fa-arrow-trend-up"></i></div>
+          </div>
+
+          <div class="stat-card glass float-card fade-in" style="--delay:0.2s">
+            <div class="stat-icon icon-green"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="stat-info">
+              <span class="stat-num" data-count="0" id="statCompleted">0</span>
+              <span class="stat-label">Completed</span>
+            </div>
+            <div class="stat-trend down"><i class="fa-solid fa-arrow-trend-down"></i></div>
+          </div>
+
+          <div class="stat-card glass float-card fade-in" style="--delay:0.3s">
+            <div class="stat-icon icon-amber"><i class="fa-solid fa-sun"></i></div>
+            <div class="stat-info">
+              <span class="stat-num" data-count="0" id="statToday">0</span>
+              <span class="stat-label">Today's Events</span>
+            </div>
+            <div class="stat-trend up"><i class="fa-solid fa-arrow-trend-up"></i></div>
+          </div>
+        </div>
+
+        <!-- PROGRESS STATISTICS -->
+        <div class="progress-panel glass fade-in">
+          <div class="progress-head">
+            <h3><i class="fa-solid fa-gauge-high"></i> Planning Progress</h3>
+            <span class="muted" id="progressSummary">0 of 0 events completed</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
+          <div class="progress-tags">
+            <span class="tag tag-purple"><i class="fa-solid fa-circle-dot"></i> Ongoing</span>
+            <span class="tag tag-blue"><i class="fa-solid fa-clock"></i> Upcoming</span>
+            <span class="tag tag-green"><i class="fa-solid fa-check"></i> Completed</span>
+          </div>
+        </div>
+
+        <!-- RECENTLY ADDED -->
+        <div class="panel-head fade-in">
+          <h3><i class="fa-solid fa-clock-rotate-left"></i> Recently Added</h3>
+        </div>
+        <div class="recent-row" id="recentRow">
+          <!-- injected by JS -->
+        </div>
+      </section>
+
+      <!-- ===== ALL EVENTS SECTION ===== -->
+      <section class="section" id="events">
+        <div class="section-head fade-in">
+          <div>
+            <h1>All Events</h1>
+            <p class="muted">Manage, edit and track every event in one place.</p>
+          </div>
+        </div>
+
+        <!-- FILTER BAR -->
+        <div class="filter-bar glass fade-in">
+          <div class="filter-group">
+            <label>Category</label>
+            <select id="filterCategory">
+              <option value="all">All Categories</option>
+              <option value="Birthday">🎂 Birthday</option>
+              <option value="Wedding">💍 Wedding</option>
+              <option value="Concert">🎵 Concert</option>
+              <option value="Fest">🎉 College Fest</option>
+              <option value="Conference">💼 Tech Conference</option>
+              <option value="Travel">✈️ Travel Meetup</option>
+              <option value="Other">📌 Other</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Priority</label>
+            <select id="filterPriority">
+              <option value="all">All Priorities</option>
+              <option value="High">🔴 High</option>
+              <option value="Medium">🟡 Medium</option>
+              <option value="Low">🟢 Low</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Status</label>
+            <select id="filterStatus">
+              <option value="all">All Statuses</option>
+              <option value="Upcoming">Upcoming</option>
+              <option value="Ongoing">Ongoing</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Sort By</label>
+            <select id="sortBy">
+              <option value="date-asc">Date (Soonest First)</option>
+              <option value="date-desc">Date (Latest First)</option>
+              <option value="added-desc">Recently Added</option>
+              <option value="priority">Priority (High → Low)</option>
+              <option value="name">Name (A–Z)</option>
+            </select>
+          </div>
+
+          <button class="btn btn-ghost" id="resetFilters">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+        </div>
+
+        <!-- EVENTS GRID -->
+        <div class="events-grid" id="eventsGrid">
+          <!-- injected by JS -->
+        </div>
+
+        <!-- EMPTY STATE -->
+        <div class="empty-state" id="emptyState" style="display:none;">
+          <div class="empty-illustration">
+            <i class="fa-solid fa-calendar-xmark"></i>
+          </div>
+          <h3>No events found</h3>
+          <p class="muted">Try adjusting your filters, or create your first event to get started.</p>
+          <button class="btn btn-primary" id="emptyCreateBtn">
+            <i class="fa-solid fa-plus"></i> Create Event
+          </button>
+        </div>
+      </section>
+
+      <!-- ===== CALENDAR SECTION ===== -->
+      <section class="section" id="calendar">
+        <div class="section-head fade-in">
+          <div>
+            <h1>Calendar View</h1>
+            <p class="muted">See your events laid out across the month.</p>
+          </div>
+        </div>
+
+        <div class="calendar-panel glass fade-in">
+          <div class="calendar-nav">
+            <button class="icon-btn" id="calPrev"><i class="fa-solid fa-chevron-left"></i></button>
+            <h3 id="calMonthLabel">Month Year</h3>
+            <button class="icon-btn" id="calNext"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+          <div class="calendar-weekdays">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div class="calendar-grid" id="calendarGrid">
+            <!-- injected by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== STATISTICS SECTION ===== -->
+      <section class="section" id="stats">
+        <div class="section-head fade-in">
+          <div>
+            <h1>Statistics</h1>
+            <p class="muted">Visual breakdown of your events.</p>
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="chart-card glass fade-in">
+            <h3><i class="fa-solid fa-chart-pie"></i> Events by Category</h3>
+            <canvas id="categoryChart"></canvas>
+          </div>
+          <div class="chart-card glass fade-in">
+            <h3><i class="fa-solid fa-chart-simple"></i> Events by Priority</h3>
+            <canvas id="priorityChart"></canvas>
+          </div>
+          <div class="chart-card glass fade-in wide">
+            <h3><i class="fa-solid fa-chart-line"></i> Status Overview</h3>
+            <canvas id="statusChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== GALLERY SECTION ===== -->
+      <section class="section" id="gallery">
+        <div class="section-head fade-in">
+          <div>
+            <h1>Featured Event Inspiration</h1>
+            <p class="muted">A little spark for your next big moment.</p>
+          </div>
+        </div>
+
+        <div class="gallery-grid" id="galleryGrid">
+          <!-- injected by JS -->
+        </div>
+      </section>
+
+      <footer class="app-footer">
+        <p>Eventora — Smart Event Planner Dashboard. Crafted for people who plan ahead. 🌙✨</p>
+      </footer>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
